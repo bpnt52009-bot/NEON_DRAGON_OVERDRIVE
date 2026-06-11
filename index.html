@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON DRAGON OVERDRIVE: FIXED CENTER CORE</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --ult: #ff007f;
+            --success: #2ed573;
+            --warning: #ffa502;
+            --purple: #bf55ec;
+        }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #020208; overflow: hidden;
+            font-family: 'Segoe UI', system-ui, sans-serif; color: #fff;
+            user-select: none;
+        }
+
+        /* 🖥️ หน้าจอ HUD สไตล์ Sci-Fi บินรบ ลอยแยกสี่มุมจอคอมพิวเตอร์ */
+        .hud-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; box-sizing: border-box; padding: 30px;
+            display: flex; flex-direction: column; justify-content: space-between;
+            z-index: 10;
+        }
+
+        .hud-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; pointer-events: auto; }
+
+        .hud-card {
+            background: rgba(5, 12, 22, 0.6); backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 242, 254, 0.25); padding: 12px 22px; border-radius: 16px;
+            box-shadow: 0 0 25px rgba(0, 242, 254, 0.15);
+        }
+        .hud-card h2 { margin: 0; font-size: 11px; color: #8a9ba8; letter-spacing: 2px; text-transform: uppercase; }
+        .hud-card p { margin: 3px 0 0 0; font-size: 26px; font-weight: 900; font-family: monospace; }
+
+        .system-logs {
+            width: 350px; font-family: monospace; font-size: 11px; color: #00ff00;
+            background: rgba(0,0,0,0.75); border: 1px solid rgba(0,255,0,0.25);
+            padding: 12px; border-radius: 12px; height: 65px; overflow: hidden;
+            box-shadow: 0 0 15px rgba(0,255,0,0.1);
+        }
+
+        /* 🐉 ส่วนจัดการร้านค้าเลือกคลาสสายพันธุ์มังกรลอยอยู่บนหน้าปัด */
+        .shop-box {
+            background: rgba(5, 12, 22, 0.7); border: 1px solid rgba(0, 242, 254, 0.3);
+            padding: 12px; border-radius: 16px; width: 280px; pointer-events: auto;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.1);
+        }
+        .shop-box h4 { margin: 0 0 4px 0; font-size: 11px; color: #00f2fe; text-transform: uppercase; letter-spacing: 1px; }
+        .shop-box p.desc { margin: 0 0 8px 0; font-size: 11px; color: #a4b0be; line-height: 1.3; }
+        .skin-container { display: flex; gap: 6px; }
+        .skin-btn {
+            flex: 1; padding: 8px 2px; font-size: 10px; font-weight: bold; background: #070d14;
+            border: 2px solid #1e374d; color: #fff; border-radius: 8px; cursor: pointer; transition: 0.2s;
+        }
+        .skin-btn.active { border-color: var(--success); color: var(--success); background: rgba(46,213,115,0.15); }
+        .skin-btn.locked { border-color: #222; color: #555; }
+
+        /* 🚀 หน้าต่างต้อนรับขนาดใหญ่ (Main Menu Screen) */
+        #setup-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #07101a 0%, #020205 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 99; transition: opacity 0.5s ease;
+        }
+        .title-neon {
+            font-size: 4rem; font-weight: 900; letter-spacing: 6px; margin: 0;
+            background: linear-gradient(90deg, var(--primary), var(--ult));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(0, 242, 254, 0.6);
+        }
+        .input-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 25px; align-items: center; }
+        .input-group label { font-size: 11px; color: #8a9ba8; font-weight: bold; letter-spacing: 2px; }
+        .input-group input {
+            padding: 10px 20px; border-radius: 30px; border: 1px solid rgba(0, 242, 254, 0.4);
+            background: #040910; color: #fff; font-size: 16px; text-align: center; font-weight: bold; width: 200px;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.1);
+        }
+        .btn-cyber {
+            padding: 20px 50px; font-size: 22px; font-weight: 900; background: transparent;
+            border: 2px solid var(--primary); color: var(--primary); border-radius: 50px;
+            cursor: pointer; transition: 0.3s; letter-spacing: 3px;
+            box-shadow: 0 0 25px rgba(0, 242, 254, 0.2);
+        }
+        .btn-cyber:hover:not(:disabled) {
+            background: var(--primary); color: #000; box-shadow: 0 0 40px var(--primary); transform: scale(1.05);
+        }
+        .btn-cyber:disabled { border-color: #333; color: #555; cursor: not-allowed; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <div class="title-neon">NEON DRAGON OVERDRIVE</div>
+        <p style="color: #52789c; margin: 10px 0 35px 0; font-size: 1.1rem; letter-spacing: 1px;">[ PC ADVANCED AI DASHBOARD SIMULATOR ]</p>
+        
+        <div class="input-group">
+            <label>PILOT CALLSIGN</label>
+            <input type="text" id="player-name" value="DRAGON_X" maxlength="10">
+        </div>
+
+        <button id="btn-start" class="btn-cyber" onclick="startGame()" disabled>LOADING CORE AI MODEL...</button>
+    </div>
+
+    <div class="hud-container">
+        <div class="hud-top">
+            <div class="hud-card" style="border-color: var(--primary);">
+                <h2>MISSION PHASE 🚩</h2>
+                <p id="hud-stage" style="color: var(--primary);">01 / 09</p>
+            </div>
+            <div class="hud-card" style="border-color: var(--success);">
+                <h2>TACTICAL SCORE 🏆</h2>
+                <p id="hud-score" style="color: var(--success);">000000</p>
+            </div>
+            <div class="hud-card" style="border-color: var(--warning);">
+                <h2>CREDIT COINS 💰</h2>
+                <p id="hud-coin" style="color: var(--warning);">00</p>
+            </div>
+        </div>
+
+        <div class="hud-bottom">
+            <div class="system-logs">
+                <div style="color: #888; font-weight: bold; margin-bottom: 3px;">▼ QUANTUM INTELLIGENCE LOG:</div>
+                <div id="log-text">> AI Neural Net initializing... Waiting for core launch.</div>
+            </div>
+
+            <div class="shop-box">
+                <h4>✨ SELECT DRAGON CLASS</h4>
+                <p class="desc" id="class-desc"><b>GREEN:</b> พ่นแสงเลเซอร์ทำลายล้างตรงกลางจอ</p>
+                <div class="skin-container">
+                    <button class="skin-btn active" id="skin-cyan" onclick="changeSkin('cyan')">GREEN</button>
+                    <button class="skin-btn locked" id="skin-pink" onclick="buySkin('pink', 5)">RUBY (5💰)</button>
+                    <button class="skin-btn locked" id="skin-gold" onclick="buySkin('gold', 15)">GOLD (15💰)</button>
+                </div>
+            </div>
+
+            <div class="hud-card" style="border-color: var(--ult); min-width: 220px; text-align: center;">
+                <h2>WEAPON APERTURE AI</h2>
+                <p id="hud-mouth" style="color: #fff; font-size: 18px; font-weight: 900;">CALIBRATING...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let video, facemesh, predictions = [];
+        let isAiReady = false, isGameOver = true, isFirstLoad = true;
+        
+        let playerX, playerY, targetX = 0, playerVelocity = 0, lastPlayerX = 0;
+        let playerName = "DRAGON_X";
+        let activeSkin = 'cyan';
+        let unlockedSkins = ['cyan'];
+        let playerCoins = 0, gameScore = 0, currentStage = 1, speedMultiplier = 1;
+        
+        // 🎮 เอฟเฟกต์เชิงลึกหน้าจอคอมพิวเตอร์ (3D Depth Processing)
+        let screenTiltAngle = 0;
+        let cameraDepthScale = 1.0; 
+        let hasShield = false;
+
+        // ⏳ ตั้งค่าคูลดาวน์ท่าไม้ตาย 15 วินาทีเต็ม (15 วิ * 60 เฟรม = 900 เฟรม)
+        let ultCooldownMax = 900;
+        let ultCooldownTimer = 0;
+        let isUltActive = false, ultActiveDuration = 0;
+
+        let rubyMeteors = [];
+        let timeStopTimer = 0;
+
+        let stars = [], obstacles = [], items = [], bullets = [], bossBullets = [], particles = [];
+        let shakeIntensity = 0;
+
+        // 🧠 โครงสร้างข้อมูลบอสคอมพิวเตอร์สุดฉลาด
+        let boss = { x: 0, y: -200, hp: 150, maxHp: 150, targetY: 130, width: 240, height: 80, timer: 0, laserActive: false, laserX: [], state: "IDLE" };
+
+        let audioCtx, bgmInterval, bgmStep = 0;
+        const bgmNotes = [110.00, 130.81, 146.83, 130.81, 164.81, 146.83, 196.00, 164.81];
+
+        // ⏳ ขยายคะแนนแต่ละด่านให้ท้าทายยาวนานสมเป็นเกม PC
+        const STAGE_CONFIGS = {
+            1: { type: 'normal', targetScore: 400, title: "PHASE 01: COLD SPACE INTERCEPT", speed: 5, bgGlow: [12, 28, 15] },
+            2: { type: 'normal', targetScore: 1000, title: "PHASE 02: METEOR SHOWER STORM", speed: 6.5, bgGlow: [30, 25, 10] },
+            3: { type: 'boss', hp: 200, title: "PHASE 03: CYBER DEFENDER ARTHUR [AI]", name: "KING ARTHUR AI v3.0", bgGlow: [35, 12, 12] },
+            4: { type: 'normal', targetScore: 1800, title: "PHASE 04: ELVEN PLASMA NEBULA", speed: 7.5, bgGlow: [10, 32, 32] },
+            5: { type: 'normal', targetScore: 2800, title: "PHASE 05: CAPITAL SKY FORTRESS", speed: 8.5, bgGlow: [12, 12, 38] },
+            6: { type: 'boss', hp: 350, title: "PHASE 06: ARCH-MAGE MERLIN DATACORE", name: "MERLIN QUANTUM CORE", bgGlow: [32, 10, 32] },
+            7: { type: 'normal', targetScore: 4200, title: "PHASE 07: INFERNAL FIRE GALAXY", speed: 9.5, bgGlow: [40, 12, 12] },
+            8: { type: 'normal', targetScore: 5800, title: "PHASE 08: GATES OF VALHALLA MATRIX", speed: 10.5, bgGlow: [35, 35, 35] },
+            9: { type: 'boss', hp: 550, title: "PHASE FINAL: GOD EMPEROR OVERLORD [MAX]", name: "GOD EMPEROR AI ELITE", bgGlow: [22, 5, 42] }
+        };
+
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            video = createCapture(VIDEO); video.size(640, 480); video.hide();
+
+            // สร้างฝุ่นอวกาศ 3D Matrix
+            for(let i=0; i<120; i++) {
+                stars.push({ x: random(-width, width*2), y: random(-height, height*2), z: random(0.5, 3.2), size: random(1.5, 4.5) });
+            }
+
+            facemesh = ml5.facemesh(video, () => {
+                isAiReady = true;
+                let btn = document.getElementById("btn-start");
+                btn.disabled = false; btn.innerText = "LAUNCH MISSION ENGINE";
+                document.getElementById("log-text").innerText = "> AI: Core neural network model loaded successfully.";
+            });
+            facemesh.on("predict", (results) => { predictions = results; });
+
+            playerX = width / 2;
+            playerY = height - 180; // 🔥 ปรับลอยสูงขึ้นมาจากขอบล่างจอคอม ไม่โดน UI หรือคูลดาวน์บัง!
+        }
+
+        function windowResized() { resizeCanvas(windowWidth, windowHeight); playerY = height - 180; }
+
+        function draw() {
+            let bg = STAGE_CONFIGS[currentStage] ? STAGE_CONFIGS[currentStage].bgGlow : [10, 10, 20];
+            if (timeStopTimer > 0) background(20, 20, 26);
+            else background(bg[0] - 8, bg[1] - 8, bg[2] - 8);
+
+            if (shakeIntensity > 0) { translate(random(-shakeIntensity, shakeIntensity), random(-shakeIntensity, shakeIntensity)); shakeIntensity *= 0.9; }
+
+            // 🤖 ถอดรหัสโครงใบหน้า AI Facemesh คุมเกมเชิงลึก
+            if (predictions.length > 0) {
+                let mesh = predictions[0].scaledMesh;
+                let nose = mesh[5];
+                let leftEye = mesh[33];
+                let rightEye = mesh[263];
+                
+                // =========================================================
+                // 🛠️ [FIXED CENTER CORE] ระบบคำนวณสมดุลกล้องใหม่ ไม่ให้ยานไหลชิดขวา
+                // =========================================================
+                let noseX = nose[0]; 
+                // แมปพิกัดความกว้างกล้อง 640px โดยจำกัดสเกลแกนกลาง 220 ถึง 420 และทำ Mirror กลับทิศขวาซ้าย
+                targetX = map(noseX, 220, 420, width - 60, 60); 
+                targetX = constrain(targetX, 60, width - 60);
+                // =========================================================
+
+                // 🔄 เอฟเฟกต์จอเอียง (Tilt Effect) คำนวณตามองศาตาผู้เล่นจริง
+                let eyeDx = rightEye[0] - leftEye[0];
+                let eyeDy = rightEye[1] - leftEye[1];
+                screenTiltAngle = lerp(screenTiltAngle, atan2(eyeDy, eyeDx), 0.15);
+
+                // 🔍 เอฟเฟกต์ซูมฉากเข้า-ออก (Depth Processing) ตามการยื่นหน้าใกล้กล้อง
+                let faceBoxSize = dist(leftEye[0], leftEye[1], rightEye[0], rightEye[1]);
+                cameraDepthScale = lerp(cameraDepthScale, map(faceBoxSize, 38, 78, 0.85, 1.35), 0.1);
+
+                // 😮 ระบบแยกปาก 2 ระดับ (Dynamic Weapon Control)
+                let topLip = mesh[13]; let bottomLip = mesh[14];
+                let mouthDist = dist(topLip[0], topLip[1], bottomLip[0], bottomLip[1]);
+
+                let mouthStatus = document.getElementById("hud-mouth");
+                if (!isGameOver) {
+                    if (mouthDist > 25) { // 💥 ระดับ 2: อ้ากว้าง ระเบิดอัลติเมตตามสายพันธุ์ คูลดาวน์ 15 วิ
+                        mouthStatus.innerText = "💥 ULTIMATE BURST"; mouthStatus.style.color = "var(--ult)";
+                        if (ultCooldownTimer === 0 && !isUltActive) executeUltimate();
+                    } else if (mouthDist > 10) { // 😮 ระดับ 1: อ้าปากปกติ พ่นกระสุนธรรมดาทำลายสิ่งกีดขวางแบบออโต้รัวๆ
+                        mouthStatus.innerText = "⚡ RAPID LASER FIRE"; mouthStatus.style.color = "var(--warning)";
+                        if (frameCount % 5 === 0) {
+                            bullets.push({ x: playerX, y: playerY - 30, w: map(mouthDist, 10, 25, 5, 20), dmg: map(mouthDist, 10, 25, 1.5, 4.5) });
+                            playSfx(550, 750, 0.03);
+                        }
+                    } else {
+                        mouthStatus.innerText = "STANDBY (CLOSED)"; mouthStatus.style.color = "#fff";
+                    }
+                }
+            }
+
+            playerVelocity = playerX - lastPlayerX; lastPlayerX = playerX;
+            playerX = lerp(playerX, targetX, 0.22);
+
+            if (ultCooldownTimer > 0) ultCooldownTimer--;
+            if (timeStopTimer > 0) timeStopTimer--;
+
+            // ---- 🌌 เริ่มต้นโหมดสภาวะแวดล้อมจำลองคอมพิวเตอร์แบบเอียงและหมุนฉาก ----
+            push();
+            translate(width/2, height/2);
+            rotate(screenTiltAngle * 0.45); 
+            scale(cameraDepthScale);       
+            translate(-width/2, -height/2);
+
+            // วาดกลุ่มฝุ่นดาวระยิบระยับลึก 3 มิติ
+            for(let s of stars) {
+                fill(bg[0]*4, bg[1]*4, bg[2]*5, 120 * s.z); noStroke();
+                ellipse(s.x, s.y, s.size * s.z, s.size * s.z);
+                if (!isGameOver && timeStopTimer <= 0) s.y += speedMultiplier * s.z * 2.2;
+                if (s.y > height + 100) { s.y = -50; s.x = random(-100, width + 100); }
+            }
+
+            if (!isGameOver) {
+                let config = STAGE_CONFIGS[currentStage];
+
+                // จัดการและคำนวณตำแหน่งกระสุนฝั่งผู้เล่น
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    let b = bullets[i]; b.y -= 14;
+                    setupNeonGlow(0, 242, 254, 15);
+                    fill(0, 242, 254); rect(b.x - b.w/2, b.y, b.w, 22, b.w/2); noStroke();
+                    
+                    if (config.type === 'boss' && b.y < boss.y + boss.height/2 && b.x > boss.x - boss.width/2 && b.x < boss.x + boss.width/2 && boss.y > 0) {
+                        boss.hp -= b.dmg; bullets.splice(i, 1); triggerShake(2);
+                        if (boss.hp <= 0) winStage(); continue;
+                    }
+                    if (config.type === 'normal') {
+                        for(let j = obstacles.length-1; j>=0; j--) {
+                            if(dist(b.x, b.y, obstacles[j].x, obstacles[j].y) < obstacles[j].size/1.1) {
+                                obstacles.splice(j, 1); bullets.splice(i, 1); gameScore += 20; updateHud(); checkStageProgress(); break;
+                            }
+                        }
+                    }
+                    if (b && b.y < -50) bullets.splice(i, 1);
+                }
+
+                // สภาวะด่านปกติ
+                if (config.type === 'normal') {
+                    if (timeStopTimer <= 0) {
+                        let spawnRate = Math.max(5, Math.floor(13 / speedMultiplier));
+                        if (frameCount % spawnRate === 0) {
+                            obstacles.push({ x: random(60, width - 60), y: -50, size: random(28, 58), speed: config.speed * speedMultiplier });
+                        }
+                    }
+                    for(let i = obstacles.length-1; i>=0; i--) {
+                        let o = obstacles[i]; if (timeStopTimer <= 0) o.y += o.speed;
+                        setupNeonGlow(255, 71, 87, 15); stroke(255, 140, 150); fill(timeStopTimer > 0 ? 50 : 25, 10, 15); strokeWeight(2);
+                        rect(o.x - o.size/2, o.y - o.size/2, o.size, o.size, 8); noStroke();
+                        if (dist(playerX, playerY, o.x, o.y) < (o.size/2 + 16)) { obstacles.splice(i,1); hitPlayer(); }
+                        else if (o.y > height + 50) { obstacles.splice(i, 1); gameScore += 10; updateHud(); checkStageProgress(); }
+                    }
+                } else {
+                    // 🧠 สภาวะจำลองบอสอัจฉริยะ (PREDICTIVE BOSS AI ENGINE)
+                    if (timeStopTimer <= 0) {
+                        boss.x = width/2 + sin(frameCount * 0.02) * (width/3.2);
+                        boss.y = lerp(boss.y, boss.targetY, 0.05);
+                        boss.timer++;
+                    }
+
+                    setupNeonGlow(255, 0, 127, 25); fill(15, 5, 20); stroke(255, 0, 127); strokeWeight(3);
+                    rect(boss.x - boss.width/2, boss.y - boss.height/2, boss.width, boss.height, 14); noStroke();
+
+                    // หลอดเลือดบอสบนตัวบอส
+                    fill(40); rect(boss.x - 120, boss.y - boss.height/2 - 25, 240, 8, 4);
+                    fill(255, 0, 127); rect(boss.x - 120, boss.y - boss.height/2 - 25, map(boss.hp, 0, boss.maxHp, 0, 240), 8, 4);
+
+                    if (timeStopTimer <= 0) {
+                        let attackCycle = currentStage === 9 ? 55 : 75;
+
+                        // 🧠 AI ประมวลผลคำนวณความเร็วผู้เล่นล่วงหน้าเพื่อยิงดักทาง
+                        if (boss.timer % 45 === 0 && !boss.laserActive) {
+                            let logBox = document.getElementById("log-text");
+                            if (Math.abs(playerVelocity) > 3.8) { 
+                                boss.state = "PREDICTING FUTURE MATRIX";
+                                logBox.innerText = `> AI: Target high velocity detected (${Math.floor(playerVelocity)}). Launching predictive matrix shot!`;
+                                let futureX = playerX + (playerVelocity * 7.5); 
+                                bossBullets.push({ x: boss.x, y: boss.y + 40, vx: (futureX - boss.x) / 24, vy: 7.5 });
+                            } else {
+                                boss.state = "CENTER LOCK-ON";
+                                logBox.innerText = `> AI: Target pattern predictable. Synchronizing laser burst.`;
+                                bossBullets.push({ x: boss.x, y: boss.y + 40, vx: (playerX - boss.x) / 32, vy: 6.5 });
+                            }
+                        }
+
+                        // ท่าใหญ่เลเซอร์หลักของบอส
+                        if (boss.timer > attackCycle && !boss.laserActive) {
+                            boss.laserActive = true; boss.laserX = [];
+                            let count = currentStage === 3 ? 1 : (currentStage === 6 ? 2 : 3);
+                            for(let l=0; l<count; l++) boss.laserX.push(random(80, width-80));
+                            playSfx(180, 380, 0.25);
+                        }
+
+                        if (boss.laserActive) {
+                            if (boss.timer < attackCycle + 30) {
+                                for(let lx of boss.laserX) { stroke(255, 0, 0, 130); strokeWeight(2); line(lx, boss.y + 30, lx, height); } noStroke();
+                            } else if (boss.timer >= attackCycle + 30 && boss.timer < attackCycle + 70) {
+                                triggerShake(5);
+                                for(let lx of boss.laserX) {
+                                    setupNeonGlow(255, 40, 40, 30); fill(255, 0, 90, 210); rect(lx - 25, boss.y + 30, 50, height);
+                                    if (playerX > lx - 38 && playerX < lx + 38 && frameCount % 8 === 0) hitPlayer();
+                                }
+                            } else { boss.laserActive = false; boss.timer = 0; }
+                        }
+                    }
+
+                    // อัปเดตขยับกระสุนดักทางบอส
+                    for(let i = bossBullets.length-1; i>=0; i--) {
+                        let bb = bossBullets[i]; if (timeStopTimer <= 0) { bb.x += bb.vx; bb.y += bb.vy; }
+                        setupNeonGlow(255, 165, 2, 15); fill(255, 165, 2); ellipse(bb.x, bb.y, 16, 16); noStroke();
+                        if (dist(playerX, playerY, bb.x, bb.y) < 26) { bossBullets.splice(i, 1); hitPlayer(); continue; }
+                        if (bb.y > height + 50 || bb.x < -50 || bb.x > width + 50) bossBullets.splice(i, 1);
+                    }
+                }
+
+                // ระบบการเกิดไอเทมช่วยชีวิต
+                if (frameCount % 140 === 0) {
+                    let rType = random(1); let type = 'coin';
+                    if (rType < 0.22) type = 'shield';
+                    else if (rType >= 0.22 && rType < 0.5) type = 'mana';
+                    items.push({ x: random(60, width - 60), y: -50, type: type, size: 24, speed: 4.5 });
+                }
+                for(let i = items.length-1; i>=0; i--) {
+                    let it = items[i]; if (timeStopTimer <= 0) it.y += it.speed;
+                    if(it.type === 'coin') { setupNeonGlow(255, 215, 0, 15); fill(255, 215, 0); ellipse(it.x, it.y, it.size, it.size); }
+                    else if(it.type === 'shield') { setupNeonGlow(0, 242, 254, 15); fill(0, 160, 255); ellipse(it.x, it.y, it.size, it.size); }
+                    else { setupNeonGlow(191, 85, 236, 15); fill(191, 85, 236); rect(it.x-8, it.y-11, 16, 22, 4); }
+                    noStroke();
+
+                    if (dist(playerX, playerY, it.x, it.y) < (it.size + 15)) {
+                        if (it.type === 'coin') { playerCoins++; gameScore += 50; playSfx(650, 1300, 0.1); }
+                        else if (it.type === 'shield') { hasShield = true; playSfx(450, 850, 0.15); }
+                        else {
+                            ultCooldownTimer = Math.max(0, ultCooldownTimer - 600); 
+                            playSfx(750, 1600, 0.25); triggerShake(4);
+                        }
+                        items.splice(i, 1); updateHud(); continue;
+                    }
+                    if (it.y > height + 50) items.splice(i, 1);
+                }
+
+                // ประมวลผลภาพท่าไม้ตายสายพันธุ์
+                visualizeUltimate();
+
+                // ==========================================
+                // 🐉 วาดตัวยานมังกรนีออนแสนเท่ ลอยชัดตรงกลางจอ PC
+                // ==========================================
+                let jetLength = map(Math.abs(playerVelocity), 0, 16, 22, 55);
+                setupNeonGlow(255, 90, 0, 20); fill(255, 68, 0, 210);
+                triangle(playerX - 6, playerY + 16, playerX + 6, playerY + 16, playerX - (playerVelocity * 0.6), playerY + 16 + jetLength);
+
+                let skinColor = getSkinColor(activeSkin);
+                setupNeonGlow(skinColor.r, skinColor.g, skinColor.b, 25); 
+                stroke(255); strokeWeight(1.5); fill(12, 26, 45);
+                
+                // ปีกทรงมังกรจักรกลไซเบอร์
+                triangle(playerX, playerY - 22, playerX - 38, playerY + 14, playerX, playerY + 4);
+                triangle(playerX, playerY - 22, playerX + 38, playerY + 14, playerX, playerY + 4);
+                
+                // ห้องคนขับแกนหลักเรืองแสงสไตล์นีออนเด่นๆ
+                fill(skinColor.r, skinColor.g, skinColor.b, 220); rect(playerX - 5, playerY - 12, 10, 22, 4);
+                fill(255, 40, 40); noStroke(); ellipse(playerX - 5, playerY - 2, 4, 4); ellipse(playerX + 5, playerY - 2, 4, 4);
+
+                if (hasShield) {
+                    noFill(); stroke(0, 242, 254, 210); strokeWeight(3); setupNeonGlow(0, 242, 254, 20);
+                    ellipse(playerX, playerY, 70, 70); noStroke();
+                }
+                // ==========================================
+            }
+            pop(); // ---- สิ้นสุดขอบเขตโหมดสภาวะหมุนและเอียงจอคอมพิวเตอร์ ----
+
+            // วาดแผงตาราง HUD และกรอบเรดาร์ลอยประดับขอบจอ PC
+            stroke(0, 242, 254, 25); strokeWeight(1);
+            for(let x = 0; x < width; x += 90) line(x, 0, x, height);
+            for(let y = 0; y < height; y += 90) line(0, y, width, y);
+
+            // หลอดวัดพลังมานาคูลดาวน์ลอยด้านล่างหน้าจอ
+            let barW = width - 120;
+            fill(15, 15, 25, 160); noStroke(); rect(60, height - 35, barW, 12, 6);
+            if (ultCooldownTimer === 0) {
+                let uColor = activeSkin === 'pink' ? [255,45,45] : (activeSkin === 'gold' ? [255,215,0] : [255,0,127]);
+                setupNeonGlow(uColor[0], uColor[1], uColor[2], 25); fill(uColor[0], uColor[1], uColor[2]); rect(60, height - 35, barW, 12, 6);
+                textAlign(CENTER); textSize(11); textStyle(BOLD); fill(255); text("🔥 WEAPON SYSTEM OVERDRIVE READY: OPEN MOUTH WIDE! 🔥", width/2, height - 42);
+            } else {
+                let currentBarW = map(ultCooldownMax - ultCooldownTimer, 0, ultCooldownMax, 0, barW);
+                setupNeonGlow(191, 85, 236, 20); fill(191, 85, 236); rect(60, height - 35, currentBarW, 12, 6);
+                textAlign(CENTER); textSize(11); textStyle(NORMAL); fill(160);
+                text(`🧪 QUANTUM RECHARGING: ${Math.ceil(ultCooldownTimer / 60)}s (เก็บขวดมานาม่วง [M] เพื่อย่นเวลาทีละ 10 วินาที)`, width/2, height - 42);
+            }
+        }
+
+        function executeUltimate() {
+            isUltActive = true; ultCooldownTimer = ultCooldownMax; triggerShake(25);
+            let logBox = document.getElementById("log-text");
+
+            if (activeSkin === 'cyan') { // GREEN
+                let uColor = getSkinColor(activeSkin);
+                ultActiveDuration = 50; playSfx(110, 850, 0.65);
+                logBox.innerText = `> SYSTEM: Active Dragon Class [GREEN]. Executing Mega Laser Beam Matrix!`;
+                clearScreenDamage(55);
+            } else if (activeSkin === 'pink') { // RUBY
+                let uColor = getSkinColor(activeSkin);
+                ultActiveDuration = 65; rubyMeteors = [];
+                logBox.innerText = `> SYSTEM: Active Dragon Class [RUBY]. Initiating Global Meteor Rain protocol.`;
+                for(let m=0; m<26; m++) rubyMeteors.push({ x: random(width), y: random(-350, -30), speed: random(7, 13), size: random(16, 32) });
+                playSfx(140, 420, 0.75);
+            } else if (activeSkin === 'gold') { // GOLD
+                ultActiveDuration = 12; timeStopTimer = 240; 
+                logBox.innerText = `> SYSTEM: Active Dragon Class [GOLD]. Quantum Chronos Reality Time-Stop Activated!`;
+                playSfx(850, 180, 0.7);
+            }
+        }
+
+        function clearScreenDamage(dmg) {
+            let config = STAGE_CONFIGS[currentStage];
+            if (config.type === 'normal') { gameScore += obstacles.length * 25; obstacles = []; checkStageProgress(); }
+            else { boss.hp -= dmg; if (boss.hp <= 0) winStage(); }
+        }
+
+        function visualizeUltimate() {
+            if (!isUltActive && timeStopTimer <= 0) return;
+
+            if (activeSkin === 'cyan' && isUltActive) {
+                ultActiveDuration--;
+                setupNeonGlow(0, 255, 150, 30); colorMode(HSB, 360, 255, 255);
+                fill((frameCount * 12) % 360, 240, 240, 0.85); rect(playerX - 45, 0, 90, playerY);
+                fill(0, 0, 255); rect(playerX - 12, 0, 24, playerY); colorMode(RGB, 255, 255, 255);
+                if (ultActiveDuration <= 0) isUltActive = false;
+            } 
+            else if (activeSkin === 'pink' && isUltActive) {
+                ultActiveDuration--;
+                for(let m of rubyMeteors) {
+                    m.y += m.speed; setupNeonGlow(255, 60, 0, 20); fill(240, 50, 10); ellipse(m.x, m.y, m.size, m.size);
+                    for(let i=obstacles.length-1; i>=0; i--) {
+                        if(dist(m.x, m.y, obstacles[i].x, obstacles[i].y) < (m.size + obstacles[i].size)/1.4) {
+                            obstacles.splice(i, 1); gameScore += 20; updateHud(); checkStageProgress();
+                        }
+                    }
+                }
+                if(STAGE_CONFIGS[currentStage].type === 'boss' && frameCount % 4 === 0) {
+                    boss.hp -= 3.5; triggerShake(3); if (boss.hp <= 0) winStage();
+                }
+                if (ultActiveDuration <= 0) isUltActive = false;
+            } 
+            else if (activeSkin === 'gold' && timeStopTimer > 0) {
+                if (isUltActive) ultActiveDuration--;
+                noFill(); stroke(255, 215, 0, map(timeStopTimer, 0, 240, 0, 255)); strokeWeight(5);
+                setupNeonGlow(255, 215, 0, 25); ellipse(playerX, playerY, (240-timeStopTimer) * 7.5, (240-timeStopTimer) * 7.5); noStroke();
+                if(STAGE_CONFIGS[currentStage].type === 'boss' && frameCount % 6 === 0) {
+                    boss.hp -= 2; if (boss.hp <= 0) winStage();
+                }
+                if (ultActiveDuration <= 0) isUltActive = false;
+            }
+        }
+
+        function checkStageProgress() {
+            if (gameScore >= STAGE_CONFIGS[currentStage].targetScore) nextStage();
+        }
+
+        function nextStage() {
+            currentStage++; bossBullets = [];
+            if(currentStage > 9) { endGame(); return; }
+            playSfx(650, 1500, 0.45); triggerShake(20); speedMultiplier += 0.18;
+            let nextConfig = STAGE_CONFIGS[currentStage];
+            if (nextConfig.type === 'boss') {
+                boss.hp = nextConfig.hp; boss.maxHp = nextConfig.hp; boss.y = -200;
+                boss.name = nextConfig.name; boss.timer = 0; boss.laserActive = false;
+            }
+            obstacles = []; updateHud();
+        }
+
+        function winStage() { gameScore += currentStage * 400; playerCoins += currentStage * 6; nextStage(); }
+        
+        function getSkinColor(skin) {
+            if(skin === 'pink') return {r: 255, g: 45, b: 45};
+            if(skin === 'gold') return {r: 255, g: 215, b: 0};
+            return {r: 0, g: 242, b: 254}; 
+        }
+
+        function setupNeonGlow(r, g, b, blur) { drawingContext.shadowBlur = blur; drawingContext.shadowColor = color(r, g, b); }
+        function triggerShake(i) { shakeIntensity = i; }
+        function hitPlayer() { if (hasShield) { hasShield = false; playSfx(320, 160, 0.22); triggerShake(14); } else { endGame(); } }
+
+        function startBgm() {
+            stopBgm(); bgmStep = 0;
+            bgmInterval = setInterval(() => {
+                if (isGameOver) return;
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                try {
+                    let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+                    osc.type = STAGE_CONFIGS[currentStage].type === 'boss' ? "sawtooth" : "triangle";
+                    let note = bgmNotes[bgmStep % bgmNotes.length];
+                    if (STAGE_CONFIGS[currentStage].type === 'boss') note *= 1.5;
+                    osc.frequency.setValueAtTime(note, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
+                    osc.connect(gain); gain.connect(audioCtx.destination);
+                    osc.start(); osc.stop(audioCtx.currentTime + 0.38);
+                    bgmStep++;
+                } catch(e) {}
+            }, 400);
+        }
+
+        function stopBgm() { if(bgmInterval) clearInterval(bgmInterval); }
+
+        function playSfx(startFreq, endFreq, duration) {
+            if (isGameOver) return;
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            try {
+                let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(startFreq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function startGame() {
+            if (!isAiReady) return;
+            playerName = document.getElementById("player-name").value.trim() || "DRAGON_X";
+            document.getElementById("setup-screen").style.opacity = "0";
+            setTimeout(() => { document.getElementById("setup-screen").style.display = "none"; }, 500);
+            
+            isGameOver = false; gameScore = 0; playerCoins = 0; currentStage = 1; speedMultiplier = 1;
+            obstacles = []; bullets = []; bossBullets = []; items = []; hasShield = false;
+            ultCooldownTimer = 0; isUltActive = false; timeStopTimer = 0;
+            
+            updateHud();
+            document.getElementById("log-text").innerText = `> MISSION LAUNCHED. Welcome Pilot: ${playerName}`;
+            startBgm();
+        }
+
+        function endGame() {
+            isGameOver = true; stopBgm();
+            document.getElementById("hud-mouth").innerText = "CORE DESTROYED";
+            document.getElementById("log-text").innerText = `> GAME OVER. Pilot ${playerName} failed at Phase 0${currentStage}. Score: ${gameScore}`;
+            
+            let btn = document.getElementById("btn-start");
+            btn.innerText = "REBOOT MISSION CORE";
+            document.getElementById("setup-screen").style.display = "flex";
+            setTimeout(() => { document.getElementById("setup-screen").style.opacity = "1"; }, 50);
+        }
+
+        function updateHud() {
+            document.getElementById("hud-stage").innerText = `0${currentStage} / 09`;
+            document.getElementById("hud-score").innerText = String(gameScore).padStart(6, '0');
+            document.getElementById("hud-coin").innerText = String(playerCoins).padStart(2, '0');
+        }
+
+        function changeSkin(skin) {
+            if (!unlockedSkins.includes(skin)) return;
+            activeSkin = skin;
+            document.querySelectorAll('.skin-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`skin-${skin}`).classList.add('active');
+            
+            let desc = document.getElementById("class-desc");
+            if(skin === 'cyan') desc.innerHTML = "<b>GREEN:</b> พ่นแสงเลเซอร์ทำลายล้างตรงกลางจอ";
+            else if(skin === 'pink') desc.innerHTML = "<b>RUBY:</b> เรียกฝนอุกกาบาตถล่มล้างหน้าจอคอมพิวเตอร์";
+            else if(skin === 'gold') desc.innerHTML = "<b>GOLD:</b> หยุดเวลามิติโครนอส (Time-Stop) ศัตรูทั้งหมดแช่แข็ง";
+            
+            playSfx(400, 900, 0.1);
+        }
+
+        function buySkin(skin, price) {
+            if (unlockedSkins.includes(skin)) { changeSkin(skin); return; }
+            if (playerCoins >= price) {
+                playerCoins -= price; unlockedSkins.push(skin);
+                let btn = document.getElementById(`skin-${skin}`);
+                btn.classList.remove('locked');
+                if (skin === 'pink') btn.innerText = "RUBY";
+                else if (skin === 'gold') btn.innerText = "GOLD";
+                changeSkin(skin); updateHud();
+                document.getElementById("log-text").innerText = `> SHOP: Success unlocked new Dragon Class!`;
+            } else {
+                document.getElementById("log-text").innerText = `> SHOP ERROR: Insufficient credit coins. Need ${price}💰`;
+                playSfx(150, 80, 0.3);
+            }
+        }
+    </script>
+</body>
+</html>
